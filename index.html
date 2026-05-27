@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ToS Decoder Prototype</title>
+    <link rel="stylesheet" href="hackathoncss.css">
+</head>
+<body>
+
+    <div class="container">
+        <header class="app-header">
+            <div class="brand-badge">ToS Decoder</div>
+            <p class="app-description">Analyze complex legal text instantly for privacy risks and red flags.</p>
+        </header>
+
+        <div class="controls">
+            <div class="metric" id="stats">Words: 0 | Human Read Time: 0m</div>
+            
+            <select id="auditProfile" style="padding: 8px; border-radius: 6px; border: 1px solid #d1d5db;">
+                <option value="general">Standard Consumer</option>
+                <option value="gdpr">GDPR/Privacy Focus</option>
+                <option value="enterprise">Enterprise Vendor (MSA)</option>
+            </select>
+        </div>
+        
+        <div class="input-wrapper">
+            <textarea id="tosInput" placeholder="Paste the Terms of Service text here..." style="padding-top: 45px; padding-bottom: 60px;"></textarea>
+            
+            <div class="button-group-overlay">
+                <button id="clearBtn" onclick="window.clearAll()" class="secondary-overlay-btn">Clear All</button>
+                <button id="decodeBtn" onclick="window.startAnalysis()" class="primary-overlay-btn">Run Audit</button>
+            </div>
+        </div>
+        
+        <div id="loadingIndicator" class="loading">
+            Google Gemini is auditing the legal text...
+        </div>
+
+        <div style="text-align: center; margin-bottom: 20px;">
+            <button id="downloadBtn" onclick="window.print()" style="display:none; background: #10b981; padding: 12px 24px; border-radius: 8px; color: white; border: none; font-weight: 600; cursor: pointer;">
+                Download Audit Summary PDF
+            </button>
+        </div>
+
+        <div id="heatmap" class="heatmap-container" style="display:none; margin-top: 20px;">
+            <div class="risk-card red"><h3>Critical Risks</h3><ul id="redList"></ul></div>
+            <div class="risk-card yellow"><h3>Warnings</h3><ul id="yellowList"></ul></div>
+            <div class="risk-card green"><h3>Protections</h3><ul id="greenList"></ul></div>
+        </div>
+
+        <div id="results" style="margin-top: 20px;">
+            <p style="color: #9ca3af;">Results will appear here after analysis...</p>
+        </div>
+        
+        <footer class="legal-disclaimer">
+            <div class="disclaimer-icon">⚠️</div>
+            <p><strong>Disclaimer:</strong> This tool is powered by Google Gemini for <strong>educational and awareness purposes only</strong>. It does not provide legal advice and does not constitute a lawyer-client relationship. Always consult with a qualified legal professional for binding contracts.</p>
+        </footer>
+    </div>
+
+    <script type="module">
+        import { GoogleGenerativeAI } from "https://esm.run/@google/generative-ai";
+
+        const API_KEY = "AIzaSyAUVi5Dw72kFFjjjXLhGc4f3vz9iIcgZpE";
+        const genAI = new GoogleGenerativeAI(API_KEY);
+
+        const inputArea = document.getElementById('tosInput');
+        const statsText = document.getElementById('stats');
+        const resultsDiv = document.getElementById('results');
+        const loader = document.getElementById('loadingIndicator');
+        const btn = document.getElementById('decodeBtn');
+        const heatmapDiv = document.getElementById('heatmap');
+        const downloadBtn = document.getElementById('downloadBtn');
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedInput = localStorage.getItem('tos_input');
+            const savedResults = localStorage.getItem('tos_results');
+            const savedHeatmap = localStorage.getItem('tos_heatmap_raw');
+
+            if (savedInput) {
+                inputArea.value = savedInput;
+                updateMetrics(savedInput);
+            }
+            if (savedHeatmap) {
+                renderHeatmap(savedHeatmap);
+                heatmapDiv.style.display = 'grid';
+            }
+            if (savedResults) {
+                resultsDiv.innerHTML = savedResults;
+                resultsDiv.style.opacity = "1";
+                downloadBtn.style.display = 'inline-block';
+            }
+        });
+
+        function updateMetrics(text) {
+            const words = text.trim().split(/\s+/).filter(w => w.length > 0).length;
+            const minutes = Math.ceil(words / 200);
+            statsText.innerText = `Words: ${words} | Estimated human reading time: ~${minutes} min`;
+        }
+
+        inputArea.addEventListener('input', (e) => {
+            updateMetrics(e.target.value);
+        });
+
+        async function startAnalysis() {
+            const text = inputArea.value;
+            const profile = document.getElementById('auditProfile').value;
+            
+            if (!text || text.length < 50) return alert("Please paste a longer text to analyze!");
+
+            localStorage.setItem('tos_input', text);
+
+            const profileContexts = {
+                general: "Focus on consumer rights, hidden fees, and account termination.",
+                gdpr: "Focus strictly on data processing, user consent, and right to be forgotten.",
+                enterprise: "Focus on indemnification, liability caps, and intellectual property."
+            };
+
+            btn.disabled = true;
+            loader.style.display = 'flex'; // Use flex for centering
+            heatmapDiv.style.display = 'none'; 
+            resultsDiv.style.opacity = "0.5";
+
+            try {
+                const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+
+                const prompt = `
+                ACT AS: A Senior Legal Tech Auditor. 
+                AUDIT PROFILE: ${profileContexts[profile]}
+                TASK: Analyze the text and provide a full Audit Report plus data for a Risk Heatmap.
+                
+                OUTPUT FORMAT (STRICT):
+                [HEATMAP_DATA]
+                RED: (Critical risk 1)
+                YELLOW: (Warning 1)
+                GREEN: (Protection 1)
+                [/HEATMAP_DATA]
+
+                [REPORT]
+                ### Trust Score: (Score/10)
+                ### Summary
+                - (Point 1)
+                ### Detailed Analysis
+                (Full report text...)
+                [/REPORT]
+
+                DOCUMENT TEXT:
+                ${text}`;
+
+                const result = await model.generateContent(prompt);
+                const response = await result.response;
+                const fullOutput = response.text();
+
+                // 1. Handle Heatmap
+                const heatmapMatch = fullOutput.match(/\[HEATMAP_DATA\]([\s\S]*?)\[\/HEATMAP_DATA\]/);
+                if (heatmapMatch) {
+                    const rawHeatmap = heatmapMatch[1];
+                    renderHeatmap(rawHeatmap);
+                    heatmapDiv.style.display = 'grid';
+                    localStorage.setItem('tos_heatmap_raw', rawHeatmap);
+                }
+
+                // 2. Handle Report
+                const reportMatch = fullOutput.match(/\[REPORT\]([\s\S]*?)\[\/REPORT\]/);
+                let finalReport = reportMatch ? reportMatch[1].trim() : fullOutput;
+                finalReport = finalReport.replace(/\[HEATMAP_DATA\][\s\S]*?\[\/HEATMAP_DATA\]/g, "");
+
+                // 3. Apply Formatting Logic
+                let formattedReport = finalReport
+                    .replace(/Trust Score:\s*(\d+)\/10/gi, '<div class="score-container">Trust Score: <span class="score-badge">$1/10</span></div>')
+                    .replace(/###\s*(.*?)(?:\n|<br>)/g, '<h3 class="report-header">$1</h3>')
+                    .replace(/\n\s*\*\*(.*?)\*\*/g, '<br><br><strong class="section-title">$1</strong>')
+                    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                    .replace(/^\s*-\s*(.*)/gm, '<li class="report-item">$1</li>')
+                    .replace(/\n/g, '<br>');
+
+                if (formattedReport.includes('class="report-item"')) {
+                    formattedReport = formattedReport.replace(/(<li class="report-item">.*<\/li>)/s, '<ul class="report-list">$1</ul>');
+                }
+
+                const finalHtml = `<div class="audit-card">${formattedReport}</div>`;
+                resultsDiv.innerHTML = finalHtml;
+                resultsDiv.style.opacity = "1";
+                downloadBtn.style.display = 'inline-block';
+
+                localStorage.setItem('tos_results', finalHtml);
+
+            } catch (error) {
+                console.error("API Error:", error);
+                resultsDiv.innerHTML = `<b>Error:</b> ${error.message}.`;
+            } finally {
+                btn.disabled = false;
+                loader.style.display = 'none';
+            }
+        }
+
+        // --- FIXED HEATMAP RENDERING ---
+        function renderHeatmap(data) {
+            const redList = document.getElementById('redList');
+            const yellowList = document.getElementById('yellowList');
+            const greenList = document.getElementById('greenList');
+            
+            redList.innerHTML = ""; yellowList.innerHTML = ""; greenList.innerHTML = "";
+
+            data.split('\n').forEach(line => {
+                let cleanLine = line.trim();
+                if (!cleanLine) return;
+
+                // Format the individual line for bold text
+                let formattedLine = cleanLine
+                    .replace(/RED:|YELLOW:|GREEN:/g, '') 
+                    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') 
+                    .trim();
+
+                const li = `<li class="heatmap-item">${formattedLine}</li>`;
+
+                if (cleanLine.startsWith('RED:')) redList.innerHTML += li;
+                if (cleanLine.startsWith('YELLOW:')) yellowList.innerHTML += li;
+                if (cleanLine.startsWith('GREEN:')) greenList.innerHTML += li;
+            });
+        }
+
+        window.clearAll = function() {
+            if (confirm("Are you sure you want to clear all data? This cannot be undone.")) {
+                localStorage.clear();
+                inputArea.value = "";
+                resultsDiv.innerHTML = '<p style="color: #9ca3af;">Results will appear here after analysis...</p>';
+                heatmapDiv.style.display = 'none';
+                downloadBtn.style.display = 'none';
+                statsText.innerText = `Words: 0 | Human Read Time: 0m`;
+            }
+        };
+
+        window.startAnalysis = startAnalysis;
+    </script>
+</body>
+</html>
