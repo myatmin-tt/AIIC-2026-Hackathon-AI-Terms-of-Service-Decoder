@@ -4,9 +4,9 @@
 
 ---
 
-## 🚀 Features
+## Features
 
-- **Risk Heatmap** — Instantly visualizes critical risks (🔴), warnings (🟡), and protections (🟢)
+- **Risk Heatmap** — Instantly visualizes critical risks, warnings, and protections
 - **Audit Profiles** — Standard Consumer, GDPR/Privacy Focus, Enterprise Vendor (MSA)
 - **Trust Score** — AI-generated score out of 10
 - **PDF Export** — Download the full audit summary as a PDF
@@ -15,7 +15,7 @@
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 AIIC-2026-Hackathon-AI-Terms-of-Service-Decoder/
@@ -26,7 +26,7 @@ AIIC-2026-Hackathon-AI-Terms-of-Service-Decoder/
 │   └── js/
 │       └── app.js            # Application logic (ES module)
 ├── index.html                # Main entry point
-├── config.js                 # 🔒 API key (gitignored — do not commit)
+├── config.js                 # API key (gitignored — do not commit)
 ├── config.example.js         # Template for config.js
 ├── .gitignore
 ├── LICENSE
@@ -35,7 +35,7 @@ AIIC-2026-Hackathon-AI-Terms-of-Service-Decoder/
 
 ---
 
-## ⚙️ Setup & Usage
+## Setup & Usage
 
 ### 1. Clone the repository
 
@@ -75,7 +75,7 @@ Then open [http://localhost:8080](http://localhost:8080) in your browser.
 
 ---
 
-## 🔐 Security Notes
+## Security Notes
 
 - **Never commit `config.js`** — it is listed in `.gitignore`
 - If you accidentally pushed your API key to GitHub, [revoke it immediately](https://aistudio.google.com/app/apikey) and generate a new one
@@ -83,7 +83,7 @@ Then open [http://localhost:8080](http://localhost:8080) in your browser.
 
 ---
 
-## 🛠 Tech Stack
+## Tech Stack
 
 | Layer | Technology |
 |---|---|
@@ -94,12 +94,12 @@ Then open [http://localhost:8080](http://localhost:8080) in your browser.
 
 ---
 
-## 📄 License
+## License
 
 This project is licensed under the [MIT License](LICENSE).
 
 ---
 
-## 👥 Team
+## Team
 
-Built with ❤️ for the **AIIC 2026 Hackathon**.
+Built for the **AIIC 2026 Hackathon**.
